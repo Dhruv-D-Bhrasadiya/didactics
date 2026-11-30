@@ -224,3 +224,4 @@ debug
 # Generated workflow runs, checkpoints, media and runtime logs
 out/
 backend/output
+backend/out
