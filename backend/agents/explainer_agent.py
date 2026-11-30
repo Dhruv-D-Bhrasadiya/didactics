@@ -1,17 +1,14 @@
-from backend.agents.llm_factory import build_gemini_model
-from backend.schema.explainer_schema import ExplainerSchema
+from pathlib import Path
+
+from agents.llm_factory import build_gemini_model
+from schema.explainer_schema import ExplainerSchema
 
 class ExplainerAgent:
     def __init__(self):
-        self.model = build_gemini_model()
+        self.model = build_gemini_model(ExplainerSchema)
+        self.system_prompt = Path("prompt/explainer_prompt.md").read_text(encoding="utf-8")
 
     def run(self, user_prompt):
-        
-        with open("prompt/explainer_prompt.md", "r") as f:
-            solver_system_prompt = f.read()
+        # print(self.model.bound.first.get_num_tokens(self.system_prompt) + self.model.bound.first.get_num_tokens(user_prompt))
 
-        self.model = self.model.with_structured_output(ExplainerSchema)
-
-        return self.model.invoke([("system", solver_system_prompt),("human", user_prompt),])
-
-        
+        return self.model.invoke([("system", self.system_prompt),("human", user_prompt),])
