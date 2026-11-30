@@ -1,5 +1,5 @@
-from agents.llm_factory import build_gemini_model
-from schema.explainer_schema import ExplainerSchema
+from backend.agents.llm_factory import build_gemini_model
+from backend.schema.explainer_schema import ExplainerSchema
 
 class ExplainerAgent:
     def __init__(self):

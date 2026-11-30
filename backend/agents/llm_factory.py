@@ -1,6 +1,6 @@
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.runnables import Runnable
-from configs.config import get_settings
+from backend.configs.config import get_settings
 
 
 def build_gemini_model():

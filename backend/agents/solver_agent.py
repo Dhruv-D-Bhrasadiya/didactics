@@ -1,5 +1,5 @@
-from agents.llm_factory import build_gemini_model
-from schema.solver_schema import SolverSchema
+from backend.agents.llm_factory import build_gemini_model
+from backend.schema.solver_schema import SolverSchema
 
 class SolverAgent:
     def __init__(self):

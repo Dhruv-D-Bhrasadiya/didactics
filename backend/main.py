@@ -1,8 +1,8 @@
 import os
 from pathlib import Path
-from services.leetcode_source import fetch_problem
-from agents.solver_agent import SolverAgent
-from agents.explainer_agent import ExplainerAgent
+from backend.services.leetcode_source import fetch_problem
+from backend.agents.solver_agent import SolverAgent
+from backend.agents.explainer_agent import ExplainerAgent
 
 result = fetch_problem(1, "python")
 print(result)
