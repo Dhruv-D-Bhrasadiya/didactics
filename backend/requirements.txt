@@ -4,3 +4,4 @@ beautifulsoup4
 PyYAML
 langchain
 langchain-google-genai
+manim
