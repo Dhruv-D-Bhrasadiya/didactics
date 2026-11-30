@@ -1,16 +1,16 @@
 from pathlib import Path
 from langchain.agents import create_agent
 
-from agents.llm_factory import build_gemini_model
-from schema.animation_schema import AnimationSchema
-from tools.registry import build_tools
+from backend.agents.llm_factory import build_gemini_model
+from backend.schema.animation_schema import AnimationSchema
+from backend.tools.registry import build_tools
 
 class AnimationAgent():
     def __init__(self, run_id: str):
         self.run_id = run_id
         self.tools = build_tools(run_id=run_id)
 
-        self.system_prompt = Path("prompt/animation_prompt.md").read_text(encoding="utf-8")
+        self.system_prompt = Path("backend/prompt/animation_prompt.md").read_text(encoding="utf-8")
         
         self.model = build_gemini_model()
 
