@@ -1,22 +1,43 @@
-import os
-from pathlib import Path
-from backend.services.leetcode_source import fetch_problem
-from backend.agents.solver_agent import SolverAgent
-from backend.agents.explainer_agent import ExplainerAgent
+import argparse
+from agents.pipeline import execute_full_pipeline
 
-result = fetch_problem(1, "python")
-print(result)
 
-solver_agent = SolverAgent()
-solver_agent_response = str(solver_agent.run(str(result)))
-print(solver_agent_response)
+def main():
+    parser = argparse.ArgumentParser(
+        description="Generate a full LeetCode explanation & Manim video using LangChain + Gemini."
+    )
+    parser.add_argument("problem_number", type=int, help="LeetCode problem number (e.g., 142)")
+    parser.add_argument(
+        "--lang",
+        type=str,
+        default="python",
+        choices=["python", "java", "c", "c++", "javascript"],
+        help="Target programming language for solutions (default: python)",
+    )
+    parser.add_argument(
+        "--quality",
+        choices=["ql", "qm", "qh", "qk"],
+        default="qh",
+        help="Manim render quality (default: high)",
+    )
+    parser.add_argument(
+        "--max-retries",
+        type=int,
+        default=3,
+        help="Maximum solver-validation and animation-review attempts (default: 3)",
+    )
+    args = parser.parse_args()
 
-explainer_agent = ExplainerAgent()
-explainer_agent_response = explainer_agent.run(solver_agent_response)
-print(explainer_agent_response)
+    artifacts = execute_full_pipeline(
+        args.problem_number,
+        language=args.lang,
+        quality=args.quality,
+        max_retries=args.max_retries,
+    )
+    print("\nPipeline Complete! Generated Artifacts:")
+    for k, v in artifacts.items():
+        print(f" - {k}: {v}")
 
-output_path = Path("output/explainer_output.md")
-output_path.parent.mkdir(parents=True, exist_ok=True)
 
-with open("output/explainer_output.md", "w") as f:
-    f.write(str(explainer_agent_response))
+if __name__ == "__main__":
+    main()

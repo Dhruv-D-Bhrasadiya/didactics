@@ -1,21 +1,12 @@
 import html
 import json
 import re
-import os
 from pathlib import Path
 from typing import Any
 
 import httpx
 from bs4 import BeautifulSoup
 
-PATH = Path("output")
-if not PATH:
-    os.mkdir(PATH)
-    print("Output Directory does not exits")
-    print("Creating directory")
-else:
-    print("Output Directory exits")
-    
 LANGUAGE_ALIASES = {
     "python": "python3",
     "java": "java",
@@ -30,7 +21,7 @@ INDENT_WIDTHS = {
     "java": 4,
     "c": 4,
     "cpp": 4,
-    "javascript": 4,  # Change to 2 if your source snippets use 2-space JS
+    "javascript": 4,
 }
 
 LANGUAGE_EXTENSIONS = {
@@ -42,6 +33,7 @@ LANGUAGE_EXTENSIONS = {
     "javascript": ".js",
 }
 
+
 def get_description(data: dict[str, Any]) -> str:
     content = data.get("content", "")
     soup = BeautifulSoup(content, "html.parser")
@@ -49,12 +41,9 @@ def get_description(data: dict[str, Any]) -> str:
 
     for p in soup.find_all("p", recursive=False):
         text = p.get_text(" ", strip=True)
-
-        # Stop when reaching Examples or Constraints
         if re.match(r"^(Example\s+\d+|Constraints?)\s*:?", text, re.I):
             break
 
-        # Clean up spacing around punctuation and superscripts (e.g., "i th" -> "ith", "height ." -> "height.")
         text = html.unescape(text)
         text = re.sub(r"\s+([.,;:!?])", r"\1", text)
         text = re.sub(r"\b(\w+)\s+(th|st|nd|rd)\b", r"\1\2", text)
@@ -63,7 +52,6 @@ def get_description(data: dict[str, Any]) -> str:
         if text:
             paragraphs.append(text)
 
-    # Join paragraphs with a single space (or "\n\n" if you want paragraph breaks without mid-sentence newlines)
     return " ".join(paragraphs)
 
 
@@ -86,9 +74,7 @@ def get_examples(data: dict[str, Any]) -> list[dict[str, Any]]:
         output_value = ""
         explanation = ""
 
-        # Traverse sibling elements after the Example <p> tag
         for element in parent.find_next_siblings():
-            # Stop if we reach the next Example or Constraints heading
             if element.name == "p" and element.find(["strong", "b"]):
                 next_heading = element.find(["strong", "b"]).get_text(" ", strip=True)
                 if re.match(r"(Example\s+\d+|Constraints)\s*:", next_heading, re.I):
@@ -96,7 +82,7 @@ def get_examples(data: dict[str, Any]) -> list[dict[str, Any]]:
 
             if element.name == "img":
                 image = element.get("src")
-            elif element.find("img"):  # In case <img> is wrapped in a <p> or <div>
+            elif element.find("img"):
                 image = element.find("img").get("src")
 
             if element.name == "pre":
@@ -131,33 +117,26 @@ def get_examples(data: dict[str, Any]) -> list[dict[str, Any]]:
 def get_constraints(data: dict[str, Any]) -> list[str]:
     content = data.get("content", "")
     soup = BeautifulSoup(content, "html.parser")
-
     constraints: list[str] = []
 
     for tag in soup.find_all(["strong", "b"]):
         if re.match(r"Constraints?\s*:?", tag.get_text(strip=True), re.I):
-
             parent = tag.find_parent("p")
-
             if parent:
                 for element in parent.find_all_next():
                     if element.name in ["pre", "h1", "h2", "h3", "h4"]:
                         break
-
                     if element.name == "li":
                         value = element.get_text(" ", strip=True)
                         if value:
                             constraints.append(value)
-
                 break
 
     return constraints
 
 
 def get_similar_questions(data: dict[str, Any]) -> list[dict[str, Any]]:
-
     similar = data.get("similarQuestions", [])
-
     if isinstance(similar, str):
         try:
             similar = json.loads(similar)
@@ -195,11 +174,9 @@ def _convert_indentation_to_tabs(code: str, space_width: int = 4) -> str:
 
     converted_lines = []
     for line in code.splitlines():
-        # Match leading spaces/tabs only at the start of the line
         match = re.match(r"^([ \t]+)(.*)", line)
         if match:
             leading_ws, rest = match.groups()
-            # Normalize existing tabs to spaces first, then divide into tab levels
             total_spaces = leading_ws.replace("\t", " " * space_width)
             tab_count = len(total_spaces) // space_width
             remainder_spaces = len(total_spaces) % space_width
@@ -238,12 +215,9 @@ def get_code_template(
             if save_dir is not None:
                 directory = Path(save_dir)
                 directory.mkdir(parents=True, exist_ok=True)
-
-                # Build filename using problem ID & slug (e.g., 0001_two_sum.java)
                 problem_id = str(data.get("questionFrontendId", "problem")).zfill(4)
                 title_slug = data.get("titleSlug", "solution").replace("-", "_")
                 ext = LANGUAGE_EXTENSIONS.get(slug, f".{slug}")
-
                 file_path = directory / f"{problem_id}_{title_slug}{ext}"
                 file_path.write_text(formatted_code + "\n", encoding="utf-8")
                 saved_path = str(file_path)
@@ -270,18 +244,14 @@ def save_problem_markdown(
     md_path = directory / f"{problem_id}_{title_slug}.md"
 
     lines: list[str] = []
-
-    # 1. Name & Difficulty
     name = problem_data.get("name") or "Untitled Problem"
     difficulty = problem_data.get("difficulty") or "Unknown"
     lines.append(f"# {raw_data.get('questionFrontendId', '')}. {name}".strip())
     lines.append(f"\n**Difficulty:** {difficulty}\n")
 
-    # 2. Description
     lines.append("## Description\n")
     lines.append(f"{problem_data.get('description', '')}\n")
 
-    # 3. Examples
     examples = problem_data.get("examples", [])
     if examples:
         lines.append("## Examples\n")
@@ -293,10 +263,9 @@ def save_problem_markdown(
             lines.append(f"Input: {ex.get('input', '')}")
             lines.append(f"Output: {ex.get('output', '')}")
             if ex.get("explanation"):
-                lines.append(f"Explanation: {ex['explanation']}")
+                lines.append(f"Explanation: {ex.get('explanation')}")
             lines.append("```\n")
 
-    # 4. Constraints
     constraints = problem_data.get("constraints", [])
     if constraints:
         lines.append("## Constraints\n")
@@ -304,7 +273,6 @@ def save_problem_markdown(
             lines.append(f"- `{item}`")
         lines.append("")
 
-    # 5. Similar Questions
     similar = problem_data.get("similar_questions", [])
     if similar:
         lines.append("## Similar Questions\n")
@@ -319,13 +287,11 @@ def save_problem_markdown(
                 lines.append(f"- {q_name} ({q_diff})")
         lines.append("")
 
-    # 6. Topics
     topics = problem_data.get("topics", [])
     if topics:
         lines.append("## Topics\n")
         lines.append(", ".join(f"`{t}`" for t in topics) + "\n")
 
-    # 7. Hints
     hints = problem_data.get("hints", [])
     if hints:
         lines.append("## Hints\n")
@@ -340,7 +306,7 @@ def save_problem_markdown(
 
 def fetch_problem(
     problem_number: int,
-    language: str = "java",
+    language: str = "python",
     save_dir: str | Path | None = None,
 ) -> dict[str, Any]:
     if type(problem_number) is not int or problem_number < 1:
@@ -362,6 +328,7 @@ def fetch_problem(
             raise ValueError("LeetCode source returned an invalid problem payload.")
 
         result = {
+            "problem_number": problem_number,
             "name": data.get("title"),
             "difficulty": data.get("difficulty"),
             "description": get_description(data),

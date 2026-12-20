@@ -1,33 +1,26 @@
+from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_google_genai import ChatGoogleGenerativeAI
-from pydantic import BaseModel
-from backend.configs.config import get_settings
+from langchain_groq import ChatGroq
+from config import GOOGLE_API_KEY, GEMINI_MODEL, GROQ_API_KEY, GROQ_MODEL
 
 
-def build_gemini_model(
-        schema: type[BaseModel] | None = None,
-        max_retries: int | None = None
-    ):
+def get_llm(temperature: float = 0.2) -> BaseChatModel:
+    if not GOOGLE_API_KEY:
+        if not GROQ_API_KEY:
+            raise RuntimeError(
+                "Both GOOGLE_API_KEY and GROQ_API_KEY are missing in .env."
+            )
+        # raise RuntimeError(
+        #     "GOOGLE_API_KEY is missing. Set it in your .env file before running."
+        # )
+        return ChatGroq(
+                    model=GROQ_MODEL,
+                    temperature=temperature,
+                    max_retries=2,
+                )
     
-    settings = get_settings()
-
-    api_key = (
-        settings.gemini_api_key.get_secret_value()
-        if settings.gemini_api_key
-        else None
+    return ChatGoogleGenerativeAI(
+        model=GEMINI_MODEL,
+        google_api_key=GOOGLE_API_KEY,
+        temperature=temperature,
     )
-
-    model = ChatGoogleGenerativeAI(
-        model=settings.GEMINI_MODEL,
-        api_key=api_key
-    )
-
-    if schema:
-        model = model.with_structured_output(
-            schema,
-            method = "json_schema"
-        )
-
-    if max_retries:
-        model = model.with_retry(stop_after_attempt=max_retries)
-    
-    return model
