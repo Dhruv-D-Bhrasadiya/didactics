@@ -190,8 +190,7 @@ def _convert_indentation_to_tabs(code: str, space_width: int = 4) -> str:
 def get_code_template(
     data: dict[str, Any],
     language: str,
-    save_dir: str | Path | None = None,
-) -> dict[str, Any] | None:
+    save_dir: str | Path | None = None,) -> dict[str, Any] | None:
     normalized = language.lower().strip()
     target_slug = LANGUAGE_ALIASES.get(normalized, normalized)
 
@@ -234,8 +233,7 @@ def get_code_template(
 def save_problem_markdown(
     problem_data: dict[str, Any],
     raw_data: dict[str, Any],
-    save_dir: str | Path,
-) -> str:
+    save_dir: str | Path,) -> str:
     directory = Path(save_dir)
     directory.mkdir(parents=True, exist_ok=True)
 
@@ -307,8 +305,7 @@ def save_problem_markdown(
 def fetch_problem(
     problem_number: int,
     language: str = "python",
-    save_dir: str | Path | None = None,
-) -> dict[str, Any]:
+    save_dir: str | Path | None = None,) -> dict[str, Any]:
     if type(problem_number) is not int or problem_number < 1:
         raise ValueError(
             "Problem number must be a positive integer within LeetCode's question range."
