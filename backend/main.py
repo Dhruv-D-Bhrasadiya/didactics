@@ -60,21 +60,43 @@ def execute_full_pipeline(problem_number: int, language: str = "python", voice_p
 
         render_ok, render_log = render_manim_video(script_path, VIDEO_DIR)
 
-        print(f"[7/7] Running Review Agent")
-        print("[MOCK] Reviewing")
-
         if render_ok:
             print("   -> Video rendered successfully!")
-            return {
-                "run_dir": str(run_dir),
-                "solver_markdown": str(run_dir / "solver_explanation.md"),
-                "manim_script": str(script_path),
-                "video_dir": str(VIDEO_DIR),
-            }
+            
+            print(f"[7/7] Running Review Agent")
+            review = run_review_agent(storyboard, audio_manifest, code, render_log)
+
+            review_path = AGENT_OUPUT_DIR / f"animation_review_attempt_{attempt}.json"
+            review_path.write_text(review.model_dump_json(indent=2), encoding="utf-8")
+
+            if (
+                review.approved
+                and review.animation_quality >= 7
+                and review.audio_quality >= 7
+                and review.sync_quality >= 7
+                ):
+                (AGENT_OUPUT_DIR / "animation_review.json").write_text(review.model_dump_json(indent=2), encoding="utf-8")
+                print("   -> Review approved the rendered video.")
+                break
+
+            error_feedback = (
+                "Source-and-audio review did not approve the render.\n" + review.model_dump_json(indent=2)
+            )
+
+            continue    
 
         print("   -> Manim render error caught, feeding back to Animator...")
         error_feedback = render_log[-3000:]
-
+    if review is None or not (
+        review.approved
+        and review.animation_quality >= 7
+        and review.audio_quality >= 7
+        and review.sync_quality >= 7
+        ):
+        raise RuntimeError(
+            f"Manim rendering/review failed after {max_retries} attempts. "
+            f"Last feedback:\n{error_feedback}"
+            )
 
 
 def main():
