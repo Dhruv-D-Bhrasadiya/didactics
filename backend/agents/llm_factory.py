@@ -55,7 +55,6 @@ def _is_provider_api_error(error: Exception) -> bool:
 
 
 def invoke_structured(prompt: ChatPromptTemplate, schema, inputs: dict, *, agent_name: str, temperature: float = 0.1):
-    """Try every Google key in numeric order, then every Groq key."""
     candidates = _providers()
     if not candidates:
         raise RuntimeError("No LLM API keys configured. Add GOOGLE_API_KEY and/or GROQ_API_KEY to .env.")
@@ -74,3 +73,27 @@ def invoke_structured(prompt: ChatPromptTemplate, schema, inputs: dict, *, agent
             if not _is_provider_api_error(exc):
                 raise
     raise RuntimeError("All configured LLM keys/providers failed. " + " | ".join(failures))
+
+
+def invoke_structured_messages(messages: list, schema, *, agent_name: str, temperature: float = 0.0):
+    """Multimodal structured invocation for sampled rendered frames; Gemini only."""
+    candidates = [item for item in _providers() if item[0] == "google"]
+    if not candidates:
+        raise RuntimeError("No Google key is available for multimodal frame review.")
+    failures = []
+    for provider, model_name, key_slot, key in candidates:
+        callback = AgentTelemetryCallback(agent_name, provider, model_name, key_slot)
+        try:
+            model = _build_model(provider, model_name, key, temperature).with_structured_output(schema)
+            result = model.invoke(messages, config={"callbacks": [callback]})
+            log_agent_event(agent_name, "multimodal_provider_selected",
+                            {"provider": provider, "model": model_name, "key_slot": key_slot})
+            return result
+        except Exception as exc:
+            failures.append(f"{key_slot}: {type(exc).__name__}: {exc}")
+            log_agent_event(agent_name, "multimodal_provider_failure",
+                            {"provider": provider, "model": model_name, "key_slot": key_slot,
+                             "error": str(exc)[:500]})
+            if not _is_provider_api_error(exc):
+                raise
+    raise RuntimeError("All Google keys failed for rendered-frame review. " + " | ".join(failures))

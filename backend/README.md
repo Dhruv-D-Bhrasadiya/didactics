@@ -54,6 +54,6 @@ Reusable node, pointer, state badge, and code-block helpers live in backend/asse
 
 ## Review and quality gates
 
-One Review Agent evaluates source artifacts and rendered-output evidence. Deterministic checks validate Python syntax, required scene methods, code-block/audio integration, audio file/timestamp integrity, Manim render success, and MP4 metadata through ffprobe. Review issues carry severity and artifact evidence. Approval is blocked by critical failures, critical/major issues, failed required checks, or any applicable score below 7.
+One Review Agent evaluates source artifacts and rendered output. Deterministic checks validate Python syntax, required scene methods, code-block/audio integration, audio file/timestamp integrity, Manim render success, and MP4 metadata through ffprobe. FFmpeg extracts up to five evenly distributed rendered frames and sends those images to the same Review Agent for visual inspection. Review issues carry severity and artifact evidence. Approval is blocked by critical failures, critical/major issues, failed required checks, or any applicable score below 7.
 
-The current automated rendered-video check validates the produced file and stream metadata; it does not claim human-level visual inspection of every frame or listening-based pronunciation assessment.
+Frame sampling is a visual spot-check rather than exhaustive frame-by-frame inspection or a replacement for listening-based audio review.

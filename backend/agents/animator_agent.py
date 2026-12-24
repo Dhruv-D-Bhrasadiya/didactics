@@ -24,11 +24,22 @@ def _method_name(index: int) -> str:
     return f"scene_{index:02d}"
 
 
-def _validate_method(source: str, expected_name: str) -> None:
+def _validate_method(source: str, expected_name: str, require_code: bool = True) -> None:
     tree = ast.parse(source)
     methods = [node for node in tree.body if isinstance(node, ast.FunctionDef)]
     if len(methods) != 1 or methods[0].name != expected_name:
         raise ValueError(f"Animator must return exactly one method named {expected_name}.")
+    add_sound_calls = sum(1 for node in ast.walk(tree)
+                          if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                          and node.func.attr == "add_sound")
+    if add_sound_calls != 1:
+        raise ValueError(f"{expected_name} must attach exactly one scene audio file with self.add_sound(...).")
+    if require_code:
+        code_calls = sum(1 for node in ast.walk(tree)
+                         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                         and node.func.id == "make_code_block")
+        if code_calls < 1:
+            raise ValueError(f"{expected_name} must render its code excerpt with make_code_block(...).")
 
 
 def _target_scene(error_feedback: str, available: set[int]) -> int | None:
@@ -49,12 +60,14 @@ def run_animator_agent(storyboard: StoryboardOutput, audio_manifest: list[dict],
     previous_methods = _scene_method_map(previous_code)
     scene_indexes = {scene.scene_index for scene in storyboard.scenes}
     failed_scene = _target_scene(error_feedback, scene_indexes) if error_feedback else None
-    generated_methods, notes = [], []
+    generated_methods = []
 
     for scene in storyboard.scenes:
         index, name = scene.scene_index, _method_name(scene.scene_index)
         if error_feedback and previous_methods and index != failed_scene and name in previous_methods:
-            generated_methods.append(previous_methods[name])
+            method = previous_methods[name]
+            _validate_method(method, name, require_code=bool(scene.code_lines))
+            generated_methods.append(method)
             continue
         audio = audio_by_scene.get(index)
         if not audio:
@@ -80,8 +93,7 @@ def run_animator_agent(storyboard: StoryboardOutput, audio_manifest: list[dict],
         }, agent_name=f"animator_codegen_scene_{index}", temperature=0.1)
         if result.scene_index != index or result.method_name != name:
             raise ValueError(f"Animator codegen returned mismatched scene identity for scene {index}.")
-        _validate_method(result.python_method, name)
-        notes.extend([f"Scene {index}: {note}" for note in result.preflight_notes])
+        _validate_method(result.python_method, name, require_code=bool(scene.code_lines))
         generated_methods.append(result.python_method)
 
     calls = "\n        ".join(f"self.{_method_name(scene.scene_index)}()" for scene in storyboard.scenes)

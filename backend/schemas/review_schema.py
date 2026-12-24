@@ -22,4 +22,5 @@ class AnimationReviewOutput(BaseModel):
     sync_quality: int = Field(ge=0, le=10, description="Measured word-to-beat synchronization.")
     issues: list[ReviewIssue] = Field(default_factory=list, max_length=30, description="Evidence-backed review findings.")
     critical_failures: list[str] = Field(default_factory=list, max_length=20, description="Hard blockers; any entry prevents approval.")
+    rendered_frames_reviewed: int = Field(default=0, ge=0, le=5, description="Number of sampled rendered frames actually supplied to and reviewed by this agent.")
     approved: bool = Field(description="True only if no critical/major issues or hard failures remain, required checks pass, and all applicable scores are at least 7.")

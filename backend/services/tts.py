@@ -66,13 +66,15 @@ def _character_alignment_to_words(text: str, alignment: dict) -> list[dict]:
 def _save_with_elevenlabs(client: ElevenLabs, text: str, filepath: Path, voice_id: str, model_id: str):
     response = client.text_to_speech.convert_with_timestamps(
         text=text, voice_id=voice_id, model_id=model_id, output_format="mp3_44100_128")
-    audio_b64 = getattr(response, "audio_base64", None)
-    alignment = getattr(response, "alignment", None)
+    # SDK releases expose this as audio_base_64; tolerate older wrappers using audio_base64.
+    audio_b64 = (getattr(response, "audio_base_64", None)
+                 or getattr(response, "audio_base64", None))
+    alignment = getattr(response, "alignment", None) or getattr(response, "normalized_alignment", None)
     if isinstance(response, dict):
-        audio_b64 = response.get("audio_base64", audio_b64)
-        alignment = response.get("alignment", alignment)
+        audio_b64 = response.get("audio_base_64") or response.get("audio_base64") or audio_b64
+        alignment = response.get("alignment") or response.get("normalized_alignment") or alignment
     if not audio_b64:
-        raise RuntimeError("ElevenLabs timestamp response did not include audio_base64.")
+        raise RuntimeError("ElevenLabs timestamp response did not include audio_base_64.")
     filepath.write_bytes(base64.b64decode(audio_b64))
     if alignment is None:
         return []

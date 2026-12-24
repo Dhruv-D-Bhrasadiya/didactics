@@ -11,12 +11,30 @@ class VisualTheme(BaseModel):
     dry_run_error_hex: str = Field(default="#EF4444", description="Exact red for rejected, invalid, failing, or bottleneck states.")
     data_structure_metaphor: str = Field(description="Algorithm-appropriate geometry, spacing, indexing, and pointer rules.")
 
+    @model_validator(mode="after")
+    def validate_fixed_visual_system(self):
+        fixed = {
+            "background_hex": "#000000",
+            "data_structure_hex": "#FFFFFF",
+            "dry_run_current_hex": "#FACC15",
+            "dry_run_correct_hex": "#22C55E",
+            "dry_run_error_hex": "#EF4444",
+        }
+        for key, expected in fixed.items():
+            if getattr(self, key).upper() != expected:
+                raise ValueError(f"{key} must remain {expected} across all videos.")
+        if self.code_theme.strip().lower() != "one dark pro":
+            raise ValueError("Code highlighting theme is fixed to One Dark Pro.")
+        return self
+
+
 class VisualElement(BaseModel):
     element_id: str = Field(description="Unique stable snake_case identifier.")
     element_type: Literal["text", "code_block", "array_pointer", "linked_list", "tree_node", "grid", "hash_set", "complexity_badge", "arrow"] = Field(description="Visual primitive.")
     zone: Literal["title_bar", "left_canvas", "right_code_panel", "bottom_banner"] = Field(description="Reserved non-overlapping screen zone.")
     content: str = Field(description="Exact values, labels, code, or complexity sourced from inputs.")
     anchor_position: str = Field(description="Explicit position or relative anchor inside the selected zone.")
+
 
 class AnimationBeat(BaseModel):
     beat_index: int = Field(ge=1, description="1-based beat number.")
@@ -36,6 +54,7 @@ class AnimationBeat(BaseModel):
             if symbol in value:
                 raise ValueError("Speak operators as words in narration.")
         return value.strip()
+
 
 class ScenePlan(BaseModel):
     scene_index: int = Field(ge=1, description="Sequential 1-based scene number.")
@@ -65,9 +84,13 @@ class ScenePlan(BaseModel):
             raise ValueError("Beat references a code line outside the excerpt.")
         if self.narration_script.strip() != " ".join(b.narration_segment.strip() for b in self.beats):
             raise ValueError("narration_script must exactly join beat narration.")
-        if any(not beat.state_change.strip() for beat in self.beats):
-            raise ValueError("Every beat must demonstrate a meaningful state transition.")
+        for beat in self.beats:
+            if not beat.state_change.strip():
+                raise ValueError("Every beat must demonstrate a meaningful state transition.")
+            if beat.algorithm_state_before.strip() == beat.algorithm_state_after.strip():
+                raise ValueError("A meaningful beat must change the algorithm state.")
         return self
+
 
 class VisualContinuityPlan(BaseModel):
     persistent_elements: list[str] = Field(description="Objects retaining identity across scenes.")
@@ -75,16 +98,19 @@ class VisualContinuityPlan(BaseModel):
     state_carryover_rules: list[str] = Field(description="How algorithm state carries over or resets.")
     transition_rules: list[str] = Field(description="How scenes hand off without unexplained jumps.")
 
+
 class VisualComplexityPlan(BaseModel):
     data_structure: str = Field(description="Visual representation and why it fits this algorithm.")
     estimated_element_budget: int = Field(ge=1, le=80, description="Maximum simultaneously visible primitive count.")
     density_strategy: str = Field(description="Truthful grouping, zooming, or windowing for large inputs.")
     motion_strategy: str = Field(description="How to keep movement legible and avoid excessive simultaneous motion.")
 
+
 class StoryboardFeasibilityCheck(BaseModel):
     feasible: bool = Field(description="True only if geometry, references, and element budget are implementable.")
     issues: list[str] = Field(default_factory=list, max_length=20, description="Feasibility blockers.")
     simplifications: list[str] = Field(default_factory=list, max_length=20, description="Safe simplifications preserving algorithmic meaning.")
+
 
 class StoryboardOutput(BaseModel):
     video_title: str = Field(description="Accurate lesson title.")
@@ -100,8 +126,4 @@ class StoryboardOutput(BaseModel):
             raise ValueError("Scenes must be sequential.")
         if not self.feasibility_check.feasible or self.feasibility_check.issues:
             raise ValueError("Storyboard feasibility blockers must be resolved.")
-        fixed = {"background_hex": "#000000", "data_structure_hex": "#FFFFFF", "dry_run_current_hex": "#FACC15", "dry_run_correct_hex": "#22C55E", "dry_run_error_hex": "#EF4444"}
-        for key, value in fixed.items():
-            if getattr(self.visual_theme, key).upper() != value:
-                raise ValueError(f"{key} is fixed to {value}.")
         return self
