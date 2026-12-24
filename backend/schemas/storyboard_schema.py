@@ -1,93 +1,109 @@
 from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-
 class VisualTheme(BaseModel):
-    background_hex: str = Field(default="#000000")
-    panel_surface_hex: str = Field(default="#161B22")
-    primary_accent_hex: str = Field(default="#38BDF8", description="Primary pointer / focus (slow / curr)")
-    secondary_accent_hex: str = Field(default="#FB923C", description="Secondary pointer / walker (fast / check)")
-    tertiary_accent_hex: str = Field(default="#A78BFA", description="Third pointer / auxiliary set (entry / visited)")
-    valid_highlight_hex: str = Field(default="#34D399", description="Confirmed / cycle entry / optimal match")
-    invalid_highlight_hex: str = Field(default="#F87171", description="Bottleneck / failed check / null dead-end")
-    data_structure_metaphor: str = Field(
-        description="Consistent node/cell geometry, spacing, and outer pointer track rules reused across every scene"
-    )
-
+    background_hex: str = Field(default="#000000", description="Fixed pitch-black background.")
+    panel_surface_hex: str = Field(default="#111111", description="Near-black panel surface.")
+    data_structure_hex: str = Field(default="#FFFFFF", description="Exact white for all data-structure geometry and neutral labels.")
+    code_theme: str = Field(default="One Dark Pro", description="VS Code-like syntax highlighting theme used by manim-code-blocks-redux.")
+    dry_run_current_hex: str = Field(default="#FACC15", description="Exact yellow for current item, active pointer, or current step.")
+    dry_run_correct_hex: str = Field(default="#22C55E", description="Exact green for confirmed, visited, accepted, or correct states.")
+    dry_run_error_hex: str = Field(default="#EF4444", description="Exact red for rejected, invalid, failing, or bottleneck states.")
+    data_structure_metaphor: str = Field(description="Algorithm-appropriate geometry, spacing, indexing, and pointer rules.")
 
 class VisualElement(BaseModel):
-    element_id: str = Field(description="Unique snake_case ID, e.g., 'linked_list_main', 'ptr_slow'")
-    element_type: Literal[
-        "text", "code_block", "array_pointer", "linked_list", "tree_node", "grid", "hash_set", "complexity_badge", "arrow"
-    ]
-    zone: Literal["title_bar", "left_canvas", "right_code_panel", "bottom_banner"]
-    content: str = Field(description="Exact node values, labels, or complexity strings from Solver/Teaching data")
-    anchor_position: str = Field(
-        description="Explicit Manim placement or track, e.g., 'x=-3.2, y=0.4', 'ABOVE node n0 (y=1.15)'"
-    )
-
+    element_id: str = Field(description="Unique stable snake_case identifier.")
+    element_type: Literal["text", "code_block", "array_pointer", "linked_list", "tree_node", "grid", "hash_set", "complexity_badge", "arrow"] = Field(description="Visual primitive.")
+    zone: Literal["title_bar", "left_canvas", "right_code_panel", "bottom_banner"] = Field(description="Reserved non-overlapping screen zone.")
+    content: str = Field(description="Exact values, labels, code, or complexity sourced from inputs.")
+    anchor_position: str = Field(description="Explicit position or relative anchor inside the selected zone.")
 
 class AnimationBeat(BaseModel):
-    beat_index: int = Field(description="1-based beat index within this scene")
-    narration_segment: str = Field(description="1-2 natural conversational sentences (~10-22 words) synced to this beat")
-    target_seconds: float = Field(description="Speaking duration in seconds (~word_count / 2.2, typically 3.5 to 7.5)")
-    visual_action: str = Field(description="Explicit Manim animations referencing element_ids")
-    active_code_lines: list[int] = Field(description="1-based line numbers in code_lines to highlight during this beat")
-    state_display: str = Field(description="Exact live variable/result pill text at y=-2.22 during this beat")
+    beat_index: int = Field(ge=1, description="1-based beat number.")
+    narration_segment: str = Field(description="One or two spoken sentences synchronized with this beat.")
+    target_seconds: float = Field(gt=0, description="Estimated spoken duration; final timing uses audio alignment.")
+    algorithm_state_before: str = Field(description="State immediately before the transition.")
+    algorithm_state_after: str = Field(description="State immediately after the transition.")
+    state_change: str = Field(description="Meaningful algorithmic state change demonstrated by this beat.")
+    visual_action: str = Field(description="Specific action referencing valid element IDs.")
+    active_code_lines: list[int] = Field(default_factory=list, description="1-based code lines emphasized in this beat.")
+    state_display: str = Field(description="Short live readout using yellow=current, green=confirmed, red=rejected.")
 
     @field_validator("narration_segment")
     @classmethod
-    def no_raw_code_symbols(cls, v: str) -> str:
-        for sym in ("!=", "==", "->"):
-            if sym in v:
-                raise ValueError(f"Do not put raw operator '{sym}' in spoken narration_segment.")
-        return v.strip()
-
+    def spoken_operators(cls, value: str) -> str:
+        for symbol in ("!=", "==", "->"):
+            if symbol in value:
+                raise ValueError("Speak operators as words in narration.")
+        return value.strip()
 
 class ScenePlan(BaseModel):
-    scene_index: int = Field(description="1-based sequential scene identifier")
-    teaching_stages_covered: list[str] = Field(
-        description="Exact stage name(s) from TeachingOutput.sections covered in this scene, e.g. ['1. Problem Explanation']"
-    )
-    scene_title: str = Field(description="Concise scene header (<= 55 chars)")
-    scene_goal: str = Field(description="One-sentence pedagogical takeaway for this scene")
-    visual_elements: list[VisualElement]
-    pointer_stacking_plan: str = Field(
-        description="Explicit rule for how co-located pointers offset vertically/horizontally without overlapping"
-    )
-    code_panel_title: str = Field(description="Header for right code panel, e.g., 'Java | Optimal Floyd O(1) Space'")
-    code_lines: list[str] = Field(description="4 to 9 non-empty, indented code lines (<= 44 chars per line)")
-    bottom_banner_text: str = Field(description="Concise 1-line insight or Big-O summary for y=-3.35 (<= 75 chars)")
-    beats: list[AnimationBeat] = Field(description="3 to 5 sequential visual beats synced 1-to-1 with narration")
-    narration_script: str = Field(description="Exact space-joined concatenation of all beats[i].narration_segment")
-    screen_cleanup: Literal["keep_all", "clear_canvas_keep_code", "fade_out_previous", "clear_board"]
+    scene_index: int = Field(ge=1, description="Sequential 1-based scene number.")
+    teaching_stages_covered: list[str] = Field(description="Exact applicable TeachingOutput stage names.")
+    scene_title: str = Field(description="Short title.")
+    scene_goal: str = Field(description="Observable learner takeaway.")
+    visual_elements: list[VisualElement] = Field(description="Only visual elements needed for this scene.")
+    pointer_stacking_plan: str = Field(description="How co-located pointers remain visually distinct.")
+    code_panel_title: str = Field(description="Language and approach shown.")
+    code_language: str = Field(description="Language preset supported by manim-code-blocks-redux.")
+    code_lines: list[str] = Field(description="Ordered, non-empty excerpt from the solver code.")
+    bottom_banner_text: str = Field(description="One concise insight or complexity statement.")
+    beats: list[AnimationBeat] = Field(description="Meaningful chronological algorithm-state transitions.")
+    narration_script: str = Field(description="Exact space-joined beat narration.")
+    screen_cleanup: Literal["keep_all", "clear_canvas_keep_code", "fade_out_previous", "clear_board"] = Field(description="Scene hand-off behavior.")
 
     @field_validator("code_lines")
     @classmethod
-    def validate_code_lines(cls, lines: list[str]) -> list[str]:
-        if not (4 <= len(lines) <= 9):
-            raise ValueError(f"code_lines must have 4 to 9 lines, got {len(lines)}.")
-        for idx, line in enumerate(lines, 1):
-            if not line.strip():
-                raise ValueError(f"Line {idx} in code_lines cannot be empty.")
-            if len(line) > 44:
-                raise ValueError(f"Line {idx} exceeds 44 chars ({len(line)} chars): {line}")
+    def validate_code(cls, lines: list[str]) -> list[str]:
+        if len(lines) > 18 or any(not line.strip() for line in lines):
+            raise ValueError("Code excerpt must contain at most 18 non-empty lines.")
         return lines
 
     @model_validator(mode="after")
-    def sync_narration_and_code_indices(self) -> "ScenePlan":
-        if not (3 <= len(self.beats) <= 5):
-            raise ValueError(f"Scene {self.scene_index} must have 3 to 5 beats, got {len(self.beats)}.")
-        self.narration_script = " ".join(b.narration_segment.strip() for b in self.beats)
-        max_line = len(self.code_lines)
-        for beat in self.beats:
-            for ln in beat.active_code_lines:
-                if ln < 1 or ln > max_line:
-                    raise ValueError(f"Beat {beat.beat_index} references invalid code line {ln} (max {max_line}).")
+    def validate_beats(self):
+        if not 2 <= len(self.beats) <= 6:
+            raise ValueError("Each scene needs 2 to 6 beats.")
+        if any(line < 1 or line > len(self.code_lines) for beat in self.beats for line in beat.active_code_lines):
+            raise ValueError("Beat references a code line outside the excerpt.")
+        if self.narration_script.strip() != " ".join(b.narration_segment.strip() for b in self.beats):
+            raise ValueError("narration_script must exactly join beat narration.")
+        if any(not beat.state_change.strip() for beat in self.beats):
+            raise ValueError("Every beat must demonstrate a meaningful state transition.")
         return self
 
+class VisualContinuityPlan(BaseModel):
+    persistent_elements: list[str] = Field(description="Objects retaining identity across scenes.")
+    layout_rules: list[str] = Field(description="Stable positions, scale, and spatial rules.")
+    state_carryover_rules: list[str] = Field(description="How algorithm state carries over or resets.")
+    transition_rules: list[str] = Field(description="How scenes hand off without unexplained jumps.")
+
+class VisualComplexityPlan(BaseModel):
+    data_structure: str = Field(description="Visual representation and why it fits this algorithm.")
+    estimated_element_budget: int = Field(ge=1, le=80, description="Maximum simultaneously visible primitive count.")
+    density_strategy: str = Field(description="Truthful grouping, zooming, or windowing for large inputs.")
+    motion_strategy: str = Field(description="How to keep movement legible and avoid excessive simultaneous motion.")
+
+class StoryboardFeasibilityCheck(BaseModel):
+    feasible: bool = Field(description="True only if geometry, references, and element budget are implementable.")
+    issues: list[str] = Field(default_factory=list, description="Feasibility blockers.")
+    simplifications: list[str] = Field(default_factory=list, description="Safe simplifications preserving algorithmic meaning.")
 
 class StoryboardOutput(BaseModel):
-    video_title: str
-    visual_theme: VisualTheme
-    scenes: list[ScenePlan] = Field(description="10 to 12 sequential scenes covering all TeachingOutput stages")
+    video_title: str = Field(description="Accurate lesson title.")
+    visual_theme: VisualTheme = Field(description="Fixed visual system used in every scene.")
+    visual_continuity: VisualContinuityPlan = Field(description="Cross-scene identity and state plan.")
+    visual_complexity: VisualComplexityPlan = Field(description="Plan for keeping the chosen data structure legible.")
+    feasibility_check: StoryboardFeasibilityCheck = Field(description="Check geometry, code references, beats, and continuity.")
+    scenes: list[ScenePlan] = Field(description="Variable-length sequence covering all applicable teaching stages.")
+
+    @model_validator(mode="after")
+    def validate_storyboard(self):
+        if not self.scenes or [s.scene_index for s in self.scenes] != list(range(1, len(self.scenes) + 1)):
+            raise ValueError("Scenes must be non-empty and sequential.")
+        if not self.feasibility_check.feasible or self.feasibility_check.issues:
+            raise ValueError("Storyboard feasibility blockers must be resolved.")
+        fixed = {"background_hex": "#000000", "data_structure_hex": "#FFFFFF", "dry_run_current_hex": "#FACC15", "dry_run_correct_hex": "#22C55E", "dry_run_error_hex": "#EF4444"}
+        for key, value in fixed.items():
+            if getattr(self.visual_theme, key).upper() != value:
+                raise ValueError(f"{key} is fixed to {value}.")
+        return self
