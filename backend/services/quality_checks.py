@@ -32,22 +32,28 @@ def validate_animation_source(source: str, expected_scene_count: int) -> dict:
         tree = ast.parse(source)
     except SyntaxError as exc:
         return {"source_passed": False, "issues": [f"AST parse failed: {exc}"]}
-    methods = {node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
-    missing = [f"scene_{index:02d}" for index in range(1, expected_scene_count + 1) if f"scene_{index:02d}" not in methods]
+    scene_methods = [node for node in ast.walk(tree)
+                     if isinstance(node, ast.FunctionDef) and node.name.startswith("scene_")]
+    methods = {node.name for node in scene_methods}
+    missing = [f"scene_{index:02d}" for index in range(1, expected_scene_count + 1)
+               if f"scene_{index:02d}" not in methods]
     if missing:
         issues.append("Missing generated scene methods: " + ", ".join(missing))
-    if "make_code_block" not in source:
-        issues.append("Generated source does not use the shared syntax-highlighted code-block helper.")
-    for color in ("#000000", "#FFFFFF", "#FACC15", "#22C55E", "#EF4444"):
-        if color not in source and color not in source.replace("BACKGROUND", "#000000"):
-            # Constants may be imported from the shared component module.
-            continue
+    add_sound_calls = sum(1 for node in ast.walk(tree)
+                          if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                          and node.func.attr == "add_sound")
+    if add_sound_calls < expected_scene_count:
+        issues.append(f"Expected at least {expected_scene_count} scene audio calls, found {add_sound_calls}.")
+    code_block_calls = sum(1 for node in ast.walk(tree)
+                           if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                           and node.func.id == "make_code_block")
+    if code_block_calls == 0:
+        issues.append("Scene methods must render code with make_code_block from manim-code-blocks-redux.")
     return {"source_passed": not issues, "issues": issues}
 
 
 def inspect_rendered_video(script_path: Path, media_dir: Path) -> dict:
-    candidates = list(Path(media_dir).rglob("*.mp4"))
-    candidates = [path for path in candidates if script_path.stem in str(path)]
+    candidates = [path for path in Path(media_dir).rglob("*.mp4") if script_path.stem in str(path)]
     if not candidates:
         return {"video_metadata_passed": False, "issues": ["No rendered MP4 found under the Manim media directory."]}
     video = max(candidates, key=lambda path: path.stat().st_mtime)

@@ -1,35 +1,59 @@
-# LeetCode Video Explanation Agent (LangChain + Gemini + Manim + TTS)
+# Didactics — LeetCode-to-Animation Pipeline
 
-Automated multi-agent pipeline that fetches a LeetCode problem, generates and locally validates multiple solution approaches, writes a teaching script, creates a beat-synchronized Manim storyboard, synthesizes voiceover, renders a video, and reviews the generated animation source and audio timing.
+Didactics turns a LeetCode problem into a narrated, algorithm-aware Manim lesson. The existing solver, teaching, storyboard, animator, and review agents remain the only agents; supporting schemas, utilities, visual components, and the pipeline orchestrator coordinate them.
 
 ## Setup
-1. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-   *(Ensure `ffmpeg` and `texlive` / `dvisvgm` are installed on your system for Manim).*
-2. Copy `.env.example` to `.env` and add your `GOOGLE_API_KEY`.
-3. Run for any LeetCode problem (e.g., 142 in Python or Java):
-   ```bash
-   python main.py 142 --lang python
-   ```
 
-Each run writes its generated files (problem data, solution and test reports, teaching
-script, storyboard, audio, review, Manim source, and rendered video/media) into its own
-timestamped directory under `output`, for example
-`output/lc_142_20261215_205011_123456`.
-
-The test-case agent emits a standalone validation program for every solution approach.
-These programs are compiled/run in bounded local subprocesses (10 seconds by default);
-the pipeline retries failed solutions and records validation results. If the required
-language runtime or compiler is unavailable, that validation is recorded as skipped.
-This subprocess limit is not an operating-system security sandbox: only run this
-pipeline in a trusted environment. The animation reviewer inspects the storyboard,
-Manim source, audio manifest, and render log, not the rendered media itself.
-
-Manim renders at high quality by default. Choose another quality or set a different
-retry count with:
+From the repository root:
 
 ```bash
-python main.py 142 --lang java --quality ql --max-retries 2
+python -m venv .venv
+# Activate the environment, then:
+pip install -r backend/requirements.txt
+cp backend/.env.example backend/.env
 ```
+
+Install FFmpeg (including ffprobe) and the system dependencies required by Manim. Add at least one Google API key to backend/.env. Google is the default provider.
+
+## Run
+
+```bash
+python -m backend.main --problem_number 142 --lang python --voice_provider elevenlabs
+```
+
+Supported languages: Python, Java, C, C++, and JavaScript. Supported voice providers: ElevenLabs and gTTS.
+
+## Resume a failed or interrupted run
+
+Every run is stored under output/<run_id>. Stage artifacts, schema versions, checksums, and the latest checkpoint are persisted.
+
+```bash
+python -m backend.main --resume_run 20261224_214800_0142_python
+```
+
+Resume reuses completed solver, teaching, storyboard, and audio artifacts. Existing scene audio is regenerated only when missing. A saved animation source is reused when possible; review/render feedback targets scene-level repair. The run state is written to run_state.json and artifact versions to artifact_manifest.json.
+
+## Provider fallback and observability
+
+Configure any number of keys using GOOGLE_API_KEY, GOOGLE_API_KEY_2, GOOGLE_API_KEY_3, and so on, plus GROQ_API_KEY, GROQ_API_KEY_2, etc. The runtime tries every configured Google key in numeric order first, then every Groq key. It rotates on quota/credit exhaustion, rate limits, overload, busy/unavailable responses, and transient network/server errors. Keys are never written to telemetry.
+
+Per-call JSONL telemetry is written to output/telemetry/agent_metrics.jsonl. It records agent, provider, model, key slot, input/output/total tokens, provider-reported thinking/reasoning tokens, LLM call count, tool names, TTFT, average ITL, TPOT, and generation latency. Thinking/reasoning metrics are only populated when the provider exposes them; unsupported values remain zero/null rather than being fabricated.
+
+## Voice and alignment
+
+ElevenLabs uses character alignment from its timestamp endpoint and converts it into word-level start/end times. gTTS does not expose word alignment; Didactics stores clearly labeled proportional word-time estimates for gTTS so animation can still be timed, but these are not forced-alignment timestamps. Pronunciation substitutions are reversible and the manifest preserves original_text, tts_text, and the applied changes. Audio files pass existence, duration, and optional FFmpeg silence checks. Individual scenes can be regenerated with regenerate_scene_audio.
+
+## Fixed visual identity
+
+- Background: pitch black #000000.
+- Data structures: exact white #FFFFFF.
+- Code: manim-code-blocks-redux CodeBlock with its One Dark Pro / VS Code-like syntax colors.
+- Dry run: yellow #FACC15 current state; green #22C55E confirmed state; red #EF4444 rejected state.
+
+Reusable node, pointer, state badge, and code-block helpers live in backend/assets/manim_components.py. The storyboard chooses the data structure based on the actual algorithm rather than assuming a linked list or any single problem.
+
+## Review and quality gates
+
+One Review Agent evaluates source artifacts and rendered-output evidence. Deterministic checks validate Python syntax, required scene methods, code-block/audio integration, audio file/timestamp integrity, Manim render success, and MP4 metadata through ffprobe. Review issues carry severity and artifact evidence. Approval is blocked by critical failures, critical/major issues, failed required checks, or any applicable score below 7.
+
+The current automated rendered-video check validates the produced file and stream metadata; it does not claim human-level visual inspection of every frame or listening-based pronunciation assessment.

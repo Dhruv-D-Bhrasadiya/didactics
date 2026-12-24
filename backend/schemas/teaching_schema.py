@@ -17,7 +17,7 @@ class TeachingStageName(str, Enum):
 class TeachingSection(BaseModel):
     stage: TeachingStageName = Field(description="One stage in the established lesson sequence.")
     pedagogical_objective: str = Field(description="Observable learner outcome after this stage.")
-    prerequisites: list[str] = Field(default_factory=list, description="Concepts required before this stage.")
+    prerequisites: list[str] = Field(default_factory=list, max_length=10, description="Concepts required before this stage.")
     spoken_script: str = Field(description="Natural spoken explanation ready for voice synthesis.")
     key_invariant: str = Field(default="", description="Algorithmic fact that must remain true.")
     likely_misconception: str = Field(default="", description="Plausible novice misunderstanding relevant to this algorithm.")
@@ -35,12 +35,12 @@ class TeachingSection(BaseModel):
         return self
 
 class TeachingAccuracyCheck(BaseModel):
-    verified_facts: list[str] = Field(default_factory=list, description="Problem constraints, examples, code behavior, and complexity claims checked against source artifacts.")
-    unsupported_claims: list[str] = Field(default_factory=list, description="Unverified claims; must be empty.")
+    verified_facts: list[str] = Field(default_factory=list, max_length=40, description="Problem constraints, examples, code behavior, and complexity claims checked against source artifacts.")
+    unsupported_claims: list[str] = Field(default_factory=list, max_length=20, description="Unverified claims; must be empty.")
     coverage_notes: str = Field(description="Coverage of applicable stages, approaches, examples, and edge cases.")
 
 class TeachingOutput(BaseModel):
-    sections: list[TeachingSection] = Field(description="Ordered canonical lesson stages; omit intermediate only when no intermediate solver approach exists.")
+    sections: list[TeachingSection] = Field(min_length=1, max_length=11, description="Ordered canonical lesson stages; omit intermediate only when no intermediate solver approach exists.")
     accuracy_check: TeachingAccuracyCheck = Field(description="Source-grounded accuracy and coverage self-check.")
 
     @model_validator(mode="after")

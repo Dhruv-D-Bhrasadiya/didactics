@@ -6,7 +6,7 @@ VISUAL CONTRACT
 - Background #000000.
 - Data-structure geometry exact white #FFFFFF.
 - Dry-run current state yellow #FACC15, confirmed/success green #22C55E, rejected/failure red #EF4444.
-- Render code with manim-code-blocks-redux through the shared make_code_block(source, language) helper from backend.assets.manim_components. This helper wraps CodeBlock from manim_code_blocks and the library's syntax highlighting. Do not use Manim's Code object or manually colored Text lines.
+- Render code with manim-code-blocks-redux through make_code_block(source, language) from backend.assets.manim_components. For example: block = make_code_block(code_text, "Python"); self.play(*block.create(run_time=1.5)). Do not use Manim's Code object or manually colored Text lines.
 - Preserve the library's One Dark Pro / VS Code-like syntax colors.
 - Use reusable helpers from backend.assets.manim_components.
 - Keep title, left visualization, right code panel, state tray, and bottom banner in reserved zones. Prevent overlap and clamp long text.
@@ -14,7 +14,7 @@ VISUAL CONTRACT
 IMPLEMENTATION
 - Implement exact algorithmic state transitions in storyboard beats. Each animation visibly changes state; do not fill time with empty waits.
 - Use current Manim Community APIs only.
-- Add the exact supplied audio path once for this scene.
+- Add the exact supplied audio path once for this scene using self.add_sound.
 - Use word-level start/end timestamps to align highlights, pointer movement, and state updates. If alignment is approximate, do not claim phoneme-level precision.
 - Derive scene runtime from measured audio duration and alignment, not hard-coded durations.
 - Return a valid Python method definition only in python_method, named exactly as SceneAnimationPlan.method_name. Do not add imports, a Scene subclass, or another scene.

@@ -1,4 +1,10 @@
 from pathlib import Path
 
+_PROMPT_DIR = Path(__file__).resolve().parents[1] / "prompts"
+
+
 def load_prompt(filename: str) -> str:
-    return (Path("backend/prompts") / filename).read_text(encoding="utf-8")
+    path = _PROMPT_DIR / filename
+    if not path.is_file():
+        raise FileNotFoundError(f"Prompt file not found: {path}")
+    return path.read_text(encoding="utf-8")

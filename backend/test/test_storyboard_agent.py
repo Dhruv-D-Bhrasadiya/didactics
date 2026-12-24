@@ -1,14 +1,29 @@
-from backend.agents.storyboard_agent import run_storyboard_agent
-from backend.services.save_agent_output import save_any_schema_md
+import pytest
+from backend.schemas.storyboard_schema import AnimationBeat, ScenePlan
 
-with open('agent_2_output.json', 'r', encoding='utf-8') as f:
-    agent_2_output = f.read()
 
-with open('agent_1_output.json', 'r', encoding='utf-8') as f:
-    agent_1_output = f.read()
-
-agent_3_output = run_storyboard_agent(agent_2_output, agent_1_output)
-
-save_any_schema_md(agent_3_output)
-
-agent_3_output
+def test_storyboard_requires_algorithmic_state_change():
+    with pytest.raises(ValueError):
+        ScenePlan(
+            scene_index=1,
+            teaching_stages_covered=["1. Problem Explanation"],
+            scene_title="Problem",
+            scene_goal="Understand the input.",
+            visual_elements=[],
+            pointer_stacking_plan="No pointers overlap.",
+            code_panel_title="Python",
+            code_language="Python",
+            code_lines=[],
+            bottom_banner_text="Understand the input.",
+            beats=[
+                AnimationBeat(beat_index=1, narration_segment="Look at the input.", target_seconds=1,
+                    algorithm_state_before="input", algorithm_state_after="input", state_change="",
+                    visual_action="FadeIn title", state_display="Input"),
+                AnimationBeat(beat_index=2, narration_segment="Now inspect the values.", target_seconds=1,
+                    algorithm_state_before="input", algorithm_state_after="input",
+                    state_change="Inspect the input values.", visual_action="FadeIn array",
+                    state_display="Input values"),
+            ],
+            narration_script="Look at the input. Now inspect the values.",
+            screen_cleanup="clear_board",
+        )

@@ -34,7 +34,7 @@ class CheckpointStore:
     def _manifest(self) -> dict:
         return json.loads(self.manifest_path.read_text(encoding="utf-8")) if self.manifest_path.exists() else {"artifacts": []}
 
-    def save_json(self, name: str, payload: Any, checkpoint: str) -> Path:
+    def save_json(self, name: str, payload: Any, checkpoint: str, *, advance_checkpoint: bool = True) -> Path:
         content = json.dumps(payload, indent=2, ensure_ascii=False, default=str)
         digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
         manifest = self._manifest()
@@ -48,9 +48,10 @@ class CheckpointStore:
                                       "path": str(path.relative_to(self.run_dir)), "checkpoint": checkpoint,
                                       "created_at": self._now()})
         self.manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-        state = self.state()
-        state.update({"status": "running", "last_checkpoint": checkpoint, "updated_at": self._now()})
-        self._write_state(state)
+        if advance_checkpoint:
+            state = self.state()
+            state.update({"status": "running", "last_checkpoint": checkpoint, "updated_at": self._now()})
+            self._write_state(state)
         return path
 
     def _latest_path(self, name: str) -> Path | None:

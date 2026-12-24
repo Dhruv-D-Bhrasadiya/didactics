@@ -26,7 +26,7 @@ class AnimationBeat(BaseModel):
     algorithm_state_after: str = Field(description="State immediately after the transition.")
     state_change: str = Field(description="Meaningful algorithmic state change demonstrated by this beat.")
     visual_action: str = Field(description="Specific action referencing valid element IDs.")
-    active_code_lines: list[int] = Field(default_factory=list, description="1-based code lines emphasized in this beat.")
+    active_code_lines: list[int] = Field(default_factory=list, max_length=18, description="1-based code lines emphasized in this beat.")
     state_display: str = Field(description="Short live readout using yellow=current, green=confirmed, red=rejected.")
 
     @field_validator("narration_segment")
@@ -42,27 +42,25 @@ class ScenePlan(BaseModel):
     teaching_stages_covered: list[str] = Field(description="Exact applicable TeachingOutput stage names.")
     scene_title: str = Field(description="Short title.")
     scene_goal: str = Field(description="Observable learner takeaway.")
-    visual_elements: list[VisualElement] = Field(description="Only visual elements needed for this scene.")
+    visual_elements: list[VisualElement] = Field(max_length=50, description="Only visual elements needed for this scene.")
     pointer_stacking_plan: str = Field(description="How co-located pointers remain visually distinct.")
     code_panel_title: str = Field(description="Language and approach shown.")
     code_language: str = Field(description="Language preset supported by manim-code-blocks-redux.")
-    code_lines: list[str] = Field(description="Ordered, non-empty excerpt from the solver code.")
+    code_lines: list[str] = Field(max_length=18, description="Ordered, non-empty excerpt from the solver code.")
     bottom_banner_text: str = Field(description="One concise insight or complexity statement.")
-    beats: list[AnimationBeat] = Field(description="Meaningful chronological algorithm-state transitions.")
+    beats: list[AnimationBeat] = Field(min_length=2, max_length=6, description="Meaningful chronological algorithm-state transitions.")
     narration_script: str = Field(description="Exact space-joined beat narration.")
     screen_cleanup: Literal["keep_all", "clear_canvas_keep_code", "fade_out_previous", "clear_board"] = Field(description="Scene hand-off behavior.")
 
     @field_validator("code_lines")
     @classmethod
     def validate_code(cls, lines: list[str]) -> list[str]:
-        if len(lines) > 18 or any(not line.strip() for line in lines):
-            raise ValueError("Code excerpt must contain at most 18 non-empty lines.")
+        if any(not line.strip() for line in lines):
+            raise ValueError("Code excerpt must contain non-empty lines.")
         return lines
 
     @model_validator(mode="after")
     def validate_beats(self):
-        if not 2 <= len(self.beats) <= 6:
-            raise ValueError("Each scene needs 2 to 6 beats.")
         if any(line < 1 or line > len(self.code_lines) for beat in self.beats for line in beat.active_code_lines):
             raise ValueError("Beat references a code line outside the excerpt.")
         if self.narration_script.strip() != " ".join(b.narration_segment.strip() for b in self.beats):
@@ -85,8 +83,8 @@ class VisualComplexityPlan(BaseModel):
 
 class StoryboardFeasibilityCheck(BaseModel):
     feasible: bool = Field(description="True only if geometry, references, and element budget are implementable.")
-    issues: list[str] = Field(default_factory=list, description="Feasibility blockers.")
-    simplifications: list[str] = Field(default_factory=list, description="Safe simplifications preserving algorithmic meaning.")
+    issues: list[str] = Field(default_factory=list, max_length=20, description="Feasibility blockers.")
+    simplifications: list[str] = Field(default_factory=list, max_length=20, description="Safe simplifications preserving algorithmic meaning.")
 
 class StoryboardOutput(BaseModel):
     video_title: str = Field(description="Accurate lesson title.")
@@ -94,12 +92,12 @@ class StoryboardOutput(BaseModel):
     visual_continuity: VisualContinuityPlan = Field(description="Cross-scene identity and state plan.")
     visual_complexity: VisualComplexityPlan = Field(description="Plan for keeping the chosen data structure legible.")
     feasibility_check: StoryboardFeasibilityCheck = Field(description="Check geometry, code references, beats, and continuity.")
-    scenes: list[ScenePlan] = Field(description="Variable-length sequence covering all applicable teaching stages.")
+    scenes: list[ScenePlan] = Field(min_length=1, max_length=20, description="Variable-length sequence covering all applicable teaching stages.")
 
     @model_validator(mode="after")
     def validate_storyboard(self):
-        if not self.scenes or [s.scene_index for s in self.scenes] != list(range(1, len(self.scenes) + 1)):
-            raise ValueError("Scenes must be non-empty and sequential.")
+        if [s.scene_index for s in self.scenes] != list(range(1, len(self.scenes) + 1)):
+            raise ValueError("Scenes must be sequential.")
         if not self.feasibility_check.feasible or self.feasibility_check.issues:
             raise ValueError("Storyboard feasibility blockers must be resolved.")
         fixed = {"background_hex": "#000000", "data_structure_hex": "#FFFFFF", "dry_run_current_hex": "#FACC15", "dry_run_correct_hex": "#22C55E", "dry_run_error_hex": "#EF4444"}

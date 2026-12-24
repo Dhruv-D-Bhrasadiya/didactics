@@ -34,7 +34,6 @@ def _build_model(provider: str, model: str, key: str, temperature: float) -> Bas
 
 
 def get_llm(temperature: float = 0.2) -> BaseChatModel:
-    """Compatibility helper returning the first configured provider (Google first)."""
     candidates = _providers()
     if not candidates:
         raise RuntimeError("Configure GOOGLE_API_KEY and/or GROQ_API_KEY in .env.")
@@ -42,13 +41,17 @@ def get_llm(temperature: float = 0.2) -> BaseChatModel:
     return _build_model(provider, model, key, temperature)
 
 
-def _is_transient_provider_error(error: Exception) -> bool:
+def _is_provider_api_error(error: Exception) -> bool:
     message = str(error).lower()
     markers = ("429", "rate limit", "resource_exhausted", "quota", "credit", "billing",
-               "insufficient_quota", "503", "unavailable", "busy", "overloaded",
-               "timeout", "temporarily", "connection reset", "internal server error",
-               "resource exhausted", "capacity")
-    return any(marker in message for marker in markers)
+               "insufficient_quota", "503", "unavailable", "busy", "overloaded", "timeout",
+               "temporarily", "connection reset", "internal server error", "resource exhausted",
+               "capacity", "model not found", "model unavailable")
+    status = getattr(error, "status_code", None) or getattr(error, "code", None)
+    return (any(marker in message for marker in markers) or
+            (isinstance(status, int) and status >= 400) or
+            "apierror" in type(error).__name__.lower() or
+            "ratelimit" in type(error).__name__.lower())
 
 
 def invoke_structured(prompt: ChatPromptTemplate, schema, inputs: dict, *, agent_name: str, temperature: float = 0.1):
@@ -68,6 +71,6 @@ def invoke_structured(prompt: ChatPromptTemplate, schema, inputs: dict, *, agent
             failures.append(f"{provider}/{key_slot}: {type(exc).__name__}: {exc}")
             log_agent_event(agent_name, "provider_failure", {"provider": provider, "model": model_name,
                              "key_slot": key_slot, "error": str(exc)[:500]})
-            if not _is_transient_provider_error(exc):
+            if not _is_provider_api_error(exc):
                 raise
     raise RuntimeError("All configured LLM keys/providers failed. " + " | ".join(failures))

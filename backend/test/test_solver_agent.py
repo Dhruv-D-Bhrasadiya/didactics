@@ -1,28 +1,10 @@
-from backend.agents.solver_agent import run_solver_agent
-from backend.schemas.solver_schema import ApproachSolution
-from backend.services.leetcode_source import fetch_problem
-from backend.tests.test_leetcode_source import str_prompt
-from backend.services.save_agent_output import save_any_schema_md
+from backend.schemas.solver_schema import ApproachSolution, EdgeCase, SolverOutput
 
-with open('leetcode_question.txt', 'r', encoding='utf-8') as f:
-    leetcode_question = f.read()
 
-agent_1_str_input = str_prompt(leetcode_question)
-
-agent_1_output = run_solver_agent(agent_1_str_input, "java")
-
-save_any_schema_md(agent_1_output)
-
-print(agent_1_output)
-
-type(agent_1_output)
-
-print(agent_1_output.model_fields_set)
-
-# Loop through all approaches
-for approach in agent_1_output.approaches:
-    print(f"Tier: {approach.approach_tier}")
-    print(f"Name: {approach.approach_name}")
-    print(f"Time: {approach.time_complexity} | Space: {approach.space_complexity}")
-    print(f"Code:\n{approach.code}")
-    print("-" * 40)
+def test_solver_output_uses_serialized_string_outputs():
+    result = SolverOutput(
+        approaches=[ApproachSolution(approach_tier="Optimal Solution", approach_name="Two pointers",
+            code="return left, right", time_complexity="O(N)", space_complexity="O(1)")],
+        edge_cases=[EdgeCase(Example_number=3, Input="nums = []", Output="[]", Explanation="Empty input.")],
+    )
+    assert isinstance(result.edge_cases[0].Output, str)

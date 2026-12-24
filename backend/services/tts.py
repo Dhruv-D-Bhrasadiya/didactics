@@ -16,7 +16,6 @@ from backend.configs import ELEVENLABS_API_KEY, DEFAULT_ELEVENLABS_VOICE_ID, DEF
 
 
 def normalize_pronunciation(text: str) -> tuple[str, list[dict]]:
-    """Apply reversible spoken-form substitutions; keep the original narration unchanged."""
     replacements = {
         "O(N^2)": "order N squared", "O(N)": "order N", "O(1)": "order one",
         "O(log N)": "order log N", "O(N log N)": "order N log N",
@@ -29,8 +28,7 @@ def normalize_pronunciation(text: str) -> tuple[str, list[dict]]:
             replacements.update(json.loads(configured))
         except (ValueError, TypeError):
             pass
-    normalized = text
-    changes = []
+    normalized, changes = text, []
     for source, spoken in sorted(replacements.items(), key=lambda item: len(item[0]), reverse=True):
         updated = re.sub(re.escape(source), spoken, normalized, flags=re.IGNORECASE)
         if updated != normalized:
@@ -67,8 +65,7 @@ def _character_alignment_to_words(text: str, alignment: dict) -> list[dict]:
 
 def _save_with_elevenlabs(client: ElevenLabs, text: str, filepath: Path, voice_id: str, model_id: str):
     response = client.text_to_speech.convert_with_timestamps(
-        text=text, voice_id=voice_id, model_id=model_id, output_format="mp3_44100_128"
-    )
+        text=text, voice_id=voice_id, model_id=model_id, output_format="mp3_44100_128")
     audio_b64 = getattr(response, "audio_base64", None)
     alignment = getattr(response, "alignment", None)
     if isinstance(response, dict):
@@ -85,13 +82,11 @@ def _save_with_elevenlabs(client: ElevenLabs, text: str, filepath: Path, voice_i
 
 
 def _estimated_word_alignment(text: str, duration: float) -> list[dict]:
-    """Fallback word timings for gTTS; proportional estimates, not forced alignment."""
     words = re.findall(r"\S+", text)
     if not words:
         return []
     weights = [max(1, sum(ch.isalnum() for ch in word)) for word in words]
-    total = sum(weights)
-    cursor, result = 0.0, []
+    total, cursor, result = sum(weights), 0.0, []
     for word, weight in zip(words, weights):
         end = cursor + duration * weight / total
         result.append({"word": word, "start": round(cursor, 3), "end": round(end, 3)})
@@ -119,16 +114,12 @@ def validate_audio_file(filepath: Path, expected_text: str) -> dict:
             "volume_report": volume_report, "text_character_count": len(expected_text)}
 
 
-def synthesize_scene_audio(
-    storyboard: StoryboardOutput,
-    audio_dir: Path,
+def synthesize_scene_audio(storyboard: StoryboardOutput, audio_dir: Path,
     provider: Literal["gtts", "elevenlabs"] = "gtts",
     voice_id: str = DEFAULT_ELEVENLABS_VOICE_ID,
     model_id: str = DEFAULT_ELEVENLABS_MODEL_ID,
-    fallback_to_gtts: bool = True,
-    scene_indices: list[int] | None = None,
-    existing_manifest: list[dict] | None = None,
-) -> list[dict]:
+    fallback_to_gtts: bool = True, scene_indices: list[int] | None = None,
+    existing_manifest: list[dict] | None = None) -> list[dict]:
     audio_dir.mkdir(parents=True, exist_ok=True)
     selected = set(scene_indices) if scene_indices is not None else {scene.scene_index for scene in storyboard.scenes}
     manifest_by_scene = {item["scene_index"]: item for item in (existing_manifest or [])}
@@ -141,18 +132,15 @@ def synthesize_scene_audio(
     for scene in storyboard.scenes:
         if scene.scene_index not in selected:
             continue
-        filename = f"scene_{scene.scene_index:02d}.mp3"
-        filepath = audio_dir / filename
+        filepath = audio_dir / f"scene_{scene.scene_index:02d}.mp3"
         original_text = scene.narration_script
         tts_text, pronunciation_changes = normalize_pronunciation(original_text)
-        actual_provider = provider
-        word_timestamps = []
+        actual_provider, word_timestamps = provider, []
         alignment_method = "estimated_character_weight"
-
         if provider == "elevenlabs" and client is not None:
             try:
                 word_timestamps = _save_with_elevenlabs(client, tts_text, filepath, voice_id, model_id)
-                alignment_method = "elevenlabs_character_alignment" if word_timestamps else "unavailable"
+                alignment_method = "elevenlabs_character_alignment" if word_timestamps else "estimated_character_weight"
             except Exception:
                 if not fallback_to_gtts:
                     raise
@@ -171,8 +159,7 @@ def synthesize_scene_audio(
             "voice_id": voice_id if actual_provider == "elevenlabs" else None,
             "model_id": model_id if actual_provider == "elevenlabs" else None,
             "original_text": original_text, "tts_text": tts_text,
-            "pronunciation_changes": pronunciation_changes,
-            "duration_seconds": quality["duration_seconds"],
+            "pronunciation_changes": pronunciation_changes, "duration_seconds": quality["duration_seconds"],
             "word_timestamps": word_timestamps, "alignment_method": alignment_method,
             "audio_quality": quality,
         }
