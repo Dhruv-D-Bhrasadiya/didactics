@@ -6,7 +6,7 @@ VISUAL CONTRACT
 - Background #000000.
 - Data-structure geometry exact white #FFFFFF.
 - Dry-run current state yellow #FACC15, confirmed/success green #22C55E, rejected/failure red #EF4444.
-- Render code with manim-code-blocks-redux (CodeBlock from manim_code_blocks) using the appropriate language preset. Do not use Manim's Code object or manually colored Text lines.
+- Render code with manim-code-blocks-redux through the shared make_code_block(source, language) helper from backend.assets.manim_components. This helper wraps CodeBlock from manim_code_blocks and the library's syntax highlighting. Do not use Manim's Code object or manually colored Text lines.
 - Preserve the library's One Dark Pro / VS Code-like syntax colors.
 - Use reusable helpers from backend.assets.manim_components.
 - Keep title, left visualization, right code panel, state tray, and bottom banner in reserved zones. Prevent overlap and clamp long text.
