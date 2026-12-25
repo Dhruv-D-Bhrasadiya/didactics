@@ -1,13 +1,33 @@
 import json
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
-from backend.configs import OUTPUT_DIR
 
-_LOG_PATH = OUTPUT_DIR / "telemetry" / "agent_metrics.jsonl"
 _LOCK = threading.Lock()
+_LOG_PATH: Path | None = None
+
+
+def set_run_directory(run_dir: Path) -> None:
+    """Route all LLM telemetry for the current pipeline process into this run."""
+    global _LOG_PATH
+    _LOG_PATH = Path(run_dir).resolve() / "telemetry.jsonl"
+
+
+def _log_path() -> Path:
+    global _LOG_PATH
+    if _LOG_PATH is None:
+        _LOG_PATH = Path("output") / "telemetry.jsonl"
+    return _LOG_PATH
+
+
+def _append(record: dict) -> None:
+    path = _log_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _LOCK, path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
 def _find_number(value: Any, names: tuple[str, ...]) -> int | None:
@@ -66,7 +86,7 @@ class AgentTelemetryCallback(BaseCallbackHandler):
         ttft = (self.first_token_at - self.started_at) * 1000 if self.first_token_at and self.started_at else None
         itl = sum(self.inter_token_ms) / len(self.inter_token_ms) if self.inter_token_ms else None
         tpot = ((elapsed * 1000 - (ttft or 0)) / (output_tokens - 1)) if output_tokens > 1 else None
-        record = {
+        _append({
             "timestamp_unix": time.time(), "agent": self.agent_name, "provider": self.provider,
             "model": self.model, "key_slot": self.key_slot, "llm_calls": self.llm_calls,
             "input_tokens": input_tokens, "output_tokens": output_tokens, "total_tokens": total_tokens,
@@ -75,14 +95,8 @@ class AgentTelemetryCallback(BaseCallbackHandler):
             "itl_ms_avg": round(itl, 2) if itl is not None else None,
             "tpot_ms": round(tpot, 2) if tpot is not None else None,
             "generation_latency_ms": round(elapsed * 1000, 2), "tools_called": self.tool_names,
-        }
-        _LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with _LOCK, _LOG_PATH.open("a", encoding="utf-8") as stream:
-            stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+        })
 
 
 def log_agent_event(agent_name: str, event: str, details: dict[str, Any] | None = None) -> None:
-    _LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    record = {"timestamp_unix": time.time(), "agent": agent_name, "event": event, "details": details or {}}
-    with _LOCK, _LOG_PATH.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+    _append({"timestamp_unix": time.time(), "agent": agent_name, "event": event, "details": details or {}})

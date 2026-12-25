@@ -1,4 +1,4 @@
-"""Shared visual primitives for consistent Didactics Manim videos."""
+"""Reusable Manim primitives for Didactics scenes."""
 from __future__ import annotations
 
 from manim import *
@@ -12,23 +12,22 @@ REJECTED = "#EF4444"
 
 
 def make_code_block(source: str, language: str = "Python"):
-    """Create syntax-highlighted code using manim-code-blocks-redux."""
     aliases = {
         "python": ("Python",), "java": ("Java",), "c": ("C",),
         "c++": ("Cpp", "CPlusPlus", "Cplusplus"),
         "javascript": ("JavaScript", "Javascript"),
         "typescript": ("TypeScript",), "go": ("Go",), "rust": ("Rust",),
-        "lua": ("Lua",),
     }
-    key = language.strip().lower()
     language_class = None
-    for candidate in aliases.get(key, ("Python",)):
+    for candidate in aliases.get(language.strip().lower(), ("Python",)):
         language_class = getattr(code_blocks, candidate, None)
         if language_class is not None:
             break
     if language_class is None:
         raise ValueError(f"Unsupported manim-code-blocks-redux language preset: {language}")
-    return code_blocks.CodeBlock(source, language=language_class)
+    block = code_blocks.CodeBlock(source, language=language_class)
+    block.scale_to_fit_width(min(block.width, 6.0))
+    return block
 
 
 def make_state_badge(text: str, state: str = "current", font_size: int = 20):

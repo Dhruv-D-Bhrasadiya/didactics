@@ -1,5 +1,3 @@
-import json
-
 from backend.schemas.storyboard_schema import VisualTheme
 from backend.services.checkpoints import CheckpointStore
 from backend.services.tts import normalize_pronunciation, _estimated_word_alignment
@@ -36,11 +34,27 @@ def test_estimated_word_timestamps_are_monotonic():
     assert all(left["end"] <= right["start"] for left, right in zip(timestamps, timestamps[1:]))
 
 
-def test_checkpoint_artifacts_are_versioned(tmp_path):
-    store = CheckpointStore(tmp_path / "run", "run", 142, "python")
+def test_agent_checkpoint_is_one_mutable_file(tmp_path):
+    run_dir = tmp_path / "run"
+    store = CheckpointStore(run_dir, "run", 142, "python")
     store.save_json("solver", {"approaches": []}, "solver")
+    solver_path = run_dir / "agents" / "solver.json"
+    first_content = solver_path.read_text()
     store.save_json("solver", {"approaches": [{"name": "updated"}]}, "solver")
     assert store.load_json("solver")["approaches"][0]["name"] == "updated"
-    manifest = json.loads((tmp_path / "run" / "artifact_manifest.json").read_text())
-    versions = [item["version"] for item in manifest["artifacts"] if item["name"] == "solver"]
-    assert versions == [1, 2]
+    assert solver_path.exists()
+    assert len(list((run_dir / "agents").glob("solver*"))) == 1
+    assert solver_path.read_text() != first_content
+    assert not (run_dir / "artifact_manifest.json").exists()
+
+
+def test_state_file_is_updated_in_place(tmp_path):
+    run_dir = tmp_path / "run"
+    store = CheckpointStore(run_dir, "run", 142, "python")
+    store.begin_stage("solver")
+    store.complete_stage("solver")
+    state_path = run_dir / "run_state.json"
+    state = store.state()
+    assert state["last_checkpoint"] == "solver"
+    assert state["stage_status"]["solver"]["status"] == "completed"
+    assert len(list(run_dir.glob("*state*"))) == 1
