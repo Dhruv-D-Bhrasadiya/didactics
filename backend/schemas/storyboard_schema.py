@@ -37,14 +37,14 @@ class VisualElement(BaseModel):
 
 
 class AnimationBeat(BaseModel):
-    beat_index: int = Field(ge=1, description="1-based beat number.")
+    beat_index: int = Field(description="1-based beat number.")
     narration_segment: str = Field(description="One or two spoken sentences synchronized with this beat.")
-    target_seconds: float = Field(gt=0, description="Estimated spoken duration; final timing uses audio alignment.")
+    target_seconds: float = Field(description="Estimated spoken duration; final timing uses audio alignment.")
     algorithm_state_before: str = Field(description="State immediately before the transition.")
     algorithm_state_after: str = Field(description="State immediately after the transition.")
     state_change: str = Field(description="Meaningful algorithmic state change demonstrated by this beat.")
     visual_action: str = Field(description="Specific action referencing valid element IDs.")
-    active_code_lines: list[int] = Field(default_factory=list, max_length=18, description="1-based code lines emphasized in this beat.")
+    active_code_lines: list[int] = Field(default_factory=list, description="1-based code lines emphasized in this beat.")
     state_display: str = Field(description="Short live readout using yellow=current, green=confirmed, red=rejected.")
 
     @field_validator("narration_segment")
@@ -57,17 +57,17 @@ class AnimationBeat(BaseModel):
 
 
 class ScenePlan(BaseModel):
-    scene_index: int = Field(ge=1, description="Sequential 1-based scene number.")
+    scene_index: int = Field(description="Sequential 1-based scene number.")
     teaching_stages_covered: list[str] = Field(description="Exact applicable TeachingOutput stage names.")
     scene_title: str = Field(description="Short title.")
     scene_goal: str = Field(description="Observable learner takeaway.")
-    visual_elements: list[VisualElement] = Field(max_length=50, description="Only visual elements needed for this scene.")
+    visual_elements: list[VisualElement] = Field(description="Only visual elements needed for this scene.")
     pointer_stacking_plan: str = Field(description="How co-located pointers remain visually distinct.")
     code_panel_title: str = Field(description="Language and approach shown.")
     code_language: str = Field(description="Language preset supported by manim-code-blocks-redux.")
-    code_lines: list[str] = Field(max_length=18, description="Ordered, non-empty excerpt from the solver code.")
+    code_lines: list[str] = Field(description="Ordered, non-empty excerpt from the solver code.")
     bottom_banner_text: str = Field(description="One concise insight or complexity statement.")
-    beats: list[AnimationBeat] = Field(min_length=2, max_length=6, description="Meaningful chronological algorithm-state transitions.")
+    beats: list[AnimationBeat] = Field(description="Meaningful chronological algorithm-state transitions.")
     narration_script: str = Field(description="Exact space-joined beat narration.")
     screen_cleanup: Literal["keep_all", "clear_canvas_keep_code", "fade_out_previous", "clear_board"] = Field(description="Scene hand-off behavior.")
 
@@ -101,15 +101,15 @@ class VisualContinuityPlan(BaseModel):
 
 class VisualComplexityPlan(BaseModel):
     data_structure: str = Field(description="Visual representation and why it fits this algorithm.")
-    estimated_element_budget: int = Field(ge=1, le=80, description="Maximum simultaneously visible primitive count.")
+    estimated_element_budget: int = Field(description="Maximum simultaneously visible primitive count.")
     density_strategy: str = Field(description="Truthful grouping, zooming, or windowing for large inputs.")
     motion_strategy: str = Field(description="How to keep movement legible and avoid excessive simultaneous motion.")
 
 
 class StoryboardFeasibilityCheck(BaseModel):
     feasible: bool = Field(description="True only if geometry, references, and element budget are implementable.")
-    issues: list[str] = Field(default_factory=list, max_length=20, description="Feasibility blockers.")
-    simplifications: list[str] = Field(default_factory=list, max_length=20, description="Safe simplifications preserving algorithmic meaning.")
+    issues: list[str] = Field(default_factory=list, description="Feasibility blockers.")
+    simplifications: list[str] = Field(default_factory=list, description="Safe simplifications preserving algorithmic meaning.")
 
 
 class StoryboardOutput(BaseModel):
@@ -118,7 +118,7 @@ class StoryboardOutput(BaseModel):
     visual_continuity: VisualContinuityPlan = Field(description="Cross-scene identity and state plan.")
     visual_complexity: VisualComplexityPlan = Field(description="Plan for keeping the chosen data structure legible.")
     feasibility_check: StoryboardFeasibilityCheck = Field(description="Check geometry, code references, beats, and continuity.")
-    scenes: list[ScenePlan] = Field(min_length=1, max_length=20, description="Variable-length sequence covering all applicable teaching stages.")
+    scenes: list[ScenePlan] = Field(description="Variable-length sequence covering all applicable teaching stages.")
 
     @model_validator(mode="after")
     def validate_storyboard(self):
