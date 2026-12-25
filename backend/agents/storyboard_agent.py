@@ -31,14 +31,37 @@ def _validate_storyboard_coverage(result: StoryboardOutput, teaching_output: Bas
                 raise ValueError(f"Scene {scene.scene_index}, beat {beat.beat_index} does not reference a storyboard element.")
 
 
-def run_storyboard_agent(teaching_output: BaseModel, solver_output: BaseModel) -> StoryboardOutput:
+def run_storyboard_agent(teaching_output: BaseModel, solver_output: BaseModel, max_retries: int = 3) -> StoryboardOutput:
     prompt = ChatPromptTemplate.from_messages([
         ("system", load_prompt("storyboard_prompt.md")),
         ("human", "TeachingOutput:\n{teaching_output}\n\nSolverOutput:\n{solver_output}"),
     ])
-    result = invoke_structured(prompt, StoryboardOutput,
-        {"solver_output": solver_output.model_dump_json(indent=2),
-         "teaching_output": teaching_output.model_dump_json(indent=2)},
-        agent_name="storyboard", temperature=0.1)
-    _validate_storyboard_coverage(result, teaching_output, solver_output)
-    return result
+    base_inputs = {
+        "solver_output": solver_output.model_dump_json(indent=2),
+        "teaching_output": teaching_output.model_dump_json(indent=2),
+    }
+    feedback = ""
+
+    for _ in range(max_retries):
+
+        result = invoke_structured(
+            prompt, 
+            StoryboardOutput, 
+            {**base_inputs, "validation_feedback": feedback}, 
+            agent_name="storyboard", 
+            temperature=0.1
+        )
+
+        try:
+            _validate_storyboard_coverage(result, teaching_output, solver_output)
+            return result
+        except ValueError as e:
+            last_error = e
+            feedback = (
+                f"\n\nYour previous draft failed validation with:\n{e}\n"
+                "Fix this exact issue (ensure every beat.visual_action explicitly includes at least one "
+                "element_id from that scene's visual_elements) and return the complete StoryboardOutput.\n"
+                f"Previous draft:\n{result.model_dump_json(indent=2)}"
+            )
+
+    raise last_error
