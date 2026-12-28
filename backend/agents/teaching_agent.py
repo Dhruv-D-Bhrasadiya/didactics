@@ -1,28 +1,16 @@
 from pydantic import BaseModel
-from langchain_core.prompts import ChatPromptTemplate
 
-from backend.agents.llm_factory import invoke_structured
-from backend.services.load_prompt import load_prompt
-from backend.schemas.teaching_schema import TeachingOutput, TeachingStageName
+from backend.agents.pedagogy_agent import run_pedagogy_agent
+from backend.agents.script_writer_agent import compose_teaching_output, run_script_writer_agent
+from backend.schemas.teaching_schema import TeachingOutput
 
 
-def run_teaching_agent(problem: str, solver_output: BaseModel) -> TeachingOutput:
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", load_prompt("teaching_prompt.md")),
-        ("human", "Fetched LeetCode Problem:\n{problem}\nVerified Solution:\n{solver_output}"),
-    ])
-    result = invoke_structured(prompt, TeachingOutput,
-        {"solver_output": solver_output.model_dump_json(indent=2), "problem": problem},
-        agent_name="teaching", temperature=0.1)
-
-    has_intermediate = any(item.approach_tier == "Intermediate Optimization" for item in solver_output.approaches)
-    expected = [stage for stage in TeachingStageName
-                if has_intermediate or stage != TeachingStageName.INTERMEDIATE_APPROACH]
-    actual = [section.stage for section in result.sections]
-    if actual != expected:
-        raise ValueError("Teaching coverage check failed: include every canonical stage and omit the intermediate stage only when no intermediate solver approach exists.")
-    if result.accuracy_check.unsupported_claims:
-        raise ValueError("Teaching accuracy check found unsupported claims.")
-    if not result.accuracy_check.verified_facts:
-        raise ValueError("Teaching accuracy check must include source-verified facts.")
-    return result
+def run_teaching_agent(
+    problem: str,
+    solver_output: BaseModel,
+    tracer_report: BaseModel | None = None,
+) -> TeachingOutput:
+    """Compatibility wrapper running the split Pedagogy Planner -> Script Writer stages."""
+    pedagogy = run_pedagogy_agent(problem, solver_output, tracer_report=tracer_report)
+    script = run_script_writer_agent(pedagogy, solver_output)
+    return compose_teaching_output(pedagogy, script)
