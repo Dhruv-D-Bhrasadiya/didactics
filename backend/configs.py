@@ -11,7 +11,11 @@ OUTPUT_DIR = BASE_DIR / "output"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-helium")
+GEMINI_STATEFUL_CACHE = os.getenv("GEMINI_STATEFUL_CACHE", "true").strip().lower() in {
+    "1", "true", "yes", "on",
+}
+
 ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
 DEFAULT_ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "cBTYF7NiJbR8Bvmdeuse")
 DEFAULT_ELEVENLABS_MODEL_ID = os.getenv("ELEVENLABS_MODEL_ID", "eleven_v4")
@@ -30,13 +34,6 @@ LANGFUSE_BASE_URL = os.getenv(
 )
 LANGFUSE_ENVIRONMENT = os.getenv("LANGFUSE_ENVIRONMENT", "default")
 LANGFUSE_RELEASE = os.getenv("LANGFUSE_RELEASE", "")
-
-# Prompt (system + user) and response cache
-LLM_CACHE_ENABLED = os.getenv("LLM_CACHE_ENABLED", "true").strip().lower() in {
-    "1", "true", "yes", "on",
-}
-LLM_CACHE_DIR = Path(os.getenv("LLM_CACHE_DIR", str(OUTPUT_DIR / ".llm_cache")))
-LLM_CACHE_TTL_SECONDS = int(os.getenv("LLM_CACHE_TTL_SECONDS", "0"))  # 0 = never expire
 
 # Quota / cost safety guardrails
 MAX_LLM_CALLS_PER_RUN = max(1, int(os.getenv("MAX_LLM_CALLS_PER_RUN", "35")))

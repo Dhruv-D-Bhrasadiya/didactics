@@ -28,8 +28,8 @@ class CheckpointStore:
                 "run_id": run_id, "problem_number": problem_number, "language": language,
                 "status": "running", "current_stage": "created", "last_checkpoint": "created",
                 "completed_stages": [], "stage_status": {}, "animator_completed_scenes": [],
-                "flagged_scenes": [], "render_source_hash": "", "review_attempts": 0,
-                "created_at": self._now(), "updated_at": self._now(),
+                "flagged_scenes": [], "render_source_hash": "", "gemini_interactions": {},
+                "review_attempts": 0, "created_at": self._now(), "updated_at": self._now(),
             })
         self._migrate_legacy_run()
 

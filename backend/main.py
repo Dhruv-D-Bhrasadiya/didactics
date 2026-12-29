@@ -3,10 +3,10 @@ import json
 from datetime import datetime
 
 from backend.agents.llm_factory import get_runtime_guard_stats, reset_runtime_guards
-from backend.configs import MAX_LLM_CALLS_PER_RUN, OUTPUT_DIR
+from backend.configs import GEMINI_STATEFUL_CACHE, MAX_LLM_CALLS_PER_RUN, OUTPUT_DIR
 from backend.services.checkpoints import CheckpointStore
+from backend.services.gemini_state import configure_gemini_state, get_gemini_state_stats
 from backend.services.langgraph_pipeline import run_langgraph_pipeline
-from backend.services.llm_cache import configure_cache, get_cache
 from backend.services.llm_telemetry import set_run_directory
 from backend.services.observability import configure_langfuse, flush_langfuse
 
@@ -24,7 +24,7 @@ def execute_full_pipeline(
     resume_run: str | None = None,
     from_stage: str = "auto",
     repair_scenes: list[int] | None = None,
-    use_cache: bool = True,
+    gemini_stateful_cache: bool = GEMINI_STATEFUL_CACHE,
     max_llm_calls: int = MAX_LLM_CALLS_PER_RUN,
 ) -> dict:
     if resume_run:
@@ -45,17 +45,21 @@ def execute_full_pipeline(
 
     run_dir.mkdir(parents=True, exist_ok=True)
     set_run_directory(run_dir)
-    configure_cache(enabled=use_cache)
+    checkpoints = CheckpointStore(run_dir, run_id, problem_number, language)
+    checkpoints.update_state(voice_provider=voice_provider)
+    configure_gemini_state(enabled=gemini_stateful_cache, checkpoint_store=checkpoints)
     reset_runtime_guards(max_calls=max_llm_calls, run_dir=run_dir)
     langfuse_info = configure_langfuse(
         run_id,
         problem_number=problem_number,
         language=language,
-        metadata={"resumed": bool(resume_run), "from_stage": from_stage},
+        metadata={
+            "resumed": bool(resume_run),
+            "from_stage": from_stage,
+            "gemini_stateful_cache": gemini_stateful_cache,
+        },
     )
 
-    checkpoints = CheckpointStore(run_dir, run_id, problem_number, language)
-    checkpoints.update_state(voice_provider=voice_provider)
     script_path = run_dir / "solution_video.py"
     media_dir = run_dir / "media"
 
@@ -71,14 +75,14 @@ def execute_full_pipeline(
                 "manim_source": str(script_path),
                 "review": str(run_dir / "agents" / "review.json"),
                 "video": quality.get("video_check", {}).get("video_path"),
-                "cache_stats": get_cache().stats(),
+                "gemini_state": get_gemini_state_stats(),
                 "llm_guards": get_runtime_guard_stats(),
             }
 
         _progress(
             run_id,
             f"Starting/resuming LangGraph pipeline "
-            f"(langfuse={langfuse_info.get('active')}, cache={use_cache}, "
+            f"(langfuse={langfuse_info.get('active')}, gemini_stateful={gemini_stateful_cache}, "
             f"max_llm_calls={max_llm_calls}, from_stage={from_stage}).",
         )
         final_state = run_langgraph_pipeline(
@@ -101,7 +105,7 @@ def execute_full_pipeline(
             "review": str(run_dir / "agents" / "review.json"),
             "video": final_state.get("video_path"),
             "quality_report": final_state.get("quality_report"),
-            "cache_stats": get_cache().stats(),
+            "gemini_state": get_gemini_state_stats(),
             "llm_guards": get_runtime_guard_stats(),
         }
     except Exception as exc:
@@ -115,7 +119,7 @@ def execute_full_pipeline(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Generate a LeetCode teaching video with LangGraph resumable checkpoints, Langfuse, and prompt/response caching."
+        description="Generate a LeetCode teaching video with LangGraph resumable checkpoints, Langfuse, and stateful Gemini Interactions API caching."
     )
     parser.add_argument("--problem_number", type=int, help="LeetCode problem number.")
     parser.add_argument("--lang", default="python", choices=["python", "java", "c", "c++", "javascript"])
@@ -135,7 +139,11 @@ def main():
         default=None,
         help="Comma-separated 1-based scene indexes to regenerate on resume, e.g. 2,4.",
     )
-    parser.add_argument("--no_cache", action="store_true", help="Disable prompt/response SQLite cache for this run.")
+    parser.add_argument(
+        "--no_gemini_state",
+        action="store_true",
+        help="Disable server-side stateful Gemini Interactions API caching for this run.",
+    )
     args = parser.parse_args()
 
     repair_scenes = (
@@ -151,7 +159,7 @@ def main():
         resume_run=args.resume_run,
         from_stage=args.from_stage,
         repair_scenes=repair_scenes,
-        use_cache=not args.no_cache,
+        gemini_stateful_cache=not args.no_gemini_state,
         max_llm_calls=args.max_llm_calls,
     )
     print("\nPipeline complete:", flush=True)

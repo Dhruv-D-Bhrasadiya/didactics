@@ -42,8 +42,9 @@ def configure_langfuse(
     ).strip()
     environment = os.getenv("LANGFUSE_ENVIRONMENT", LANGFUSE_ENVIRONMENT).strip() or "default"
     release = os.getenv("LANGFUSE_RELEASE", LANGFUSE_RELEASE).strip() or None
-    enabled_raw = os.getenv("LANGFUSE_ENABLED", str(LANGFUSE_ENABLED)).strip().lower()
-    enabled = enabled_raw in {"1", "true", "yes", "on"}
+    enabled = os.getenv("LANGFUSE_ENABLED", str(LANGFUSE_ENABLED)).strip().lower() in {
+        "1", "true", "yes", "on",
+    }
 
     base_tags = ["didactics", language.lower()]
     run_meta = {
@@ -112,9 +113,9 @@ def build_langchain_config(
     model: str = "",
     key_slot: str = "",
     extra_callbacks: list[Any] | None = None,
-    cache_status: str = "miss",
+    previous_interaction_id: str | None = None,
 ) -> dict[str, Any]:
-    """Build LangChain invoke config with single Langfuse callback + session/tag metadata."""
+    """Build LangChain invoke config with single Langfuse callback + stateful Gemini metadata."""
     callbacks: list[Any] = list(extra_callbacks or [])
     if _HANDLER is not None:
         callbacks.append(_HANDLER)
@@ -123,7 +124,10 @@ def build_langchain_config(
     tags.append(agent_name)
     if provider:
         tags.append(provider)
-    tags.append(f"cache:{cache_status}")
+    if previous_interaction_id:
+        tags.append("stateful:chained")
+    else:
+        tags.append("stateful:root")
 
     metadata = {
         **(_RUN_CONTEXT.get("metadata") or {}),
@@ -133,7 +137,7 @@ def build_langchain_config(
         "provider": provider,
         "model": model,
         "key_slot": key_slot,
-        "cache_status": cache_status,
+        "previous_interaction_id": previous_interaction_id,
     }
     return {
         "callbacks": callbacks,
@@ -141,34 +145,6 @@ def build_langchain_config(
         "tags": sorted(set(tags)),
         "metadata": metadata,
     }
-
-
-def record_cache_hit_event(agent_name: str, cache_key: str, schema_name: str) -> None:
-    """Log a lightweight zero-token cache-hit observation when Langfuse is active."""
-    if _CLIENT is None or not _RUN_CONTEXT.get("active"):
-        return
-    try:
-        # Langfuse v5 OpenTelemetry API supports start_as_current_observation
-        if hasattr(_CLIENT, "start_as_current_observation"):
-            with _CLIENT.start_as_current_observation(
-                as_type="span",
-                name=f"didactics.{agent_name}.cache_hit",
-                input={"cache_key": cache_key, "schema": schema_name},
-                metadata={
-                    "session_id": _RUN_CONTEXT.get("session_id"),
-                    "cache_status": "hit",
-                    "tokens_saved": True,
-                },
-            ) as obs:
-                obs.update(output={"status": "cache_hit", "api_calls": 0})
-        elif hasattr(_CLIENT, "event"):
-            _CLIENT.event(
-                name=f"didactics.{agent_name}.cache_hit",
-                input={"cache_key": cache_key, "schema": schema_name},
-                output={"status": "cache_hit", "api_calls": 0},
-            )
-    except Exception:
-        pass
 
 
 def flush_langfuse() -> None:

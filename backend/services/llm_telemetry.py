@@ -79,6 +79,13 @@ class AgentTelemetryCallback(BaseCallbackHandler):
         input_tokens = usage.get("input_tokens") or token_usage.get("prompt_tokens") or 0
         output_tokens = usage.get("output_tokens") or token_usage.get("completion_tokens") or 0
         total_tokens = usage.get("total_tokens") or token_usage.get("total_tokens") or input_tokens + output_tokens
+        input_details = usage.get("input_token_details", {}) if isinstance(usage, dict) else {}
+        cached_tokens = (
+            input_details.get("cache_read")
+            or _find_number(metadata, ("total_cached_tokens", "cached_content_token_count"))
+            or 0
+        )
+        interaction_id = metadata.get("interaction_id") if isinstance(metadata, dict) else None
         details = usage.get("output_token_details", {}) if isinstance(usage, dict) else {}
         reasoning = _find_number(details, ("reasoning", "reasoning_tokens")) or _find_number(metadata, ("reasoning_tokens", "reasoning_token_count")) or 0
         thinking = _find_number(details, ("thinking", "thinking_tokens")) or _find_number(metadata, ("thoughts_token_count", "thinking_tokens")) or 0
@@ -89,8 +96,10 @@ class AgentTelemetryCallback(BaseCallbackHandler):
         _append({
             "timestamp_unix": time.time(), "agent": self.agent_name, "provider": self.provider,
             "model": self.model, "key_slot": self.key_slot, "llm_calls": self.llm_calls,
-            "input_tokens": input_tokens, "output_tokens": output_tokens, "total_tokens": total_tokens,
+            "input_tokens": input_tokens, "cached_tokens": int(cached_tokens),
+            "output_tokens": output_tokens, "total_tokens": total_tokens,
             "thinking_tokens": thinking, "reasoning_tokens": reasoning,
+            "interaction_id": interaction_id,
             "ttft_ms": round(ttft, 2) if ttft is not None else None,
             "itl_ms_avg": round(itl, 2) if itl is not None else None,
             "tpot_ms": round(tpot, 2) if tpot is not None else None,
